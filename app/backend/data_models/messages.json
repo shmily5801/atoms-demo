@@ -1,0 +1,43 @@
+{
+  "title": "messages",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "project_id": {
+      "type": "integer"
+    },
+    "role": {
+      "type": "string"
+    },
+    "content": {
+      "type": "string",
+      "format": "text"
+    },
+    "version_id": {
+      "type": "integer"
+    },
+    "meta": {
+      "type": "string",
+      "format": "text"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    }
+  },
+  "required": [
+    "id",
+    "project_id",
+    "role",
+    "content"
+  ],
+  "create_only": false
+}

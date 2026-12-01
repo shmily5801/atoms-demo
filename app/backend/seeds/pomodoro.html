@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>番茄钟</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff6f2;color:#2b1b17;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.app{width:100%;max-width:420px;background:#fff;border-radius:20px;box-shadow:0 12px 40px rgba(217,72,47,.14);padding:28px;text-align:center}
+h1{font-size:22px;margin-bottom:16px}
+.modes{display:inline-flex;background:#fde5df;border-radius:999px;padding:4px;margin-bottom:24px}
+.modes button{border:0;background:transparent;padding:8px 18px;border-radius:999px;font-size:14px;cursor:pointer;color:#7a4a40}
+.modes button.on{background:#e5533d;color:#fff}
+.modes.rest button.on{background:#2f9e6b}
+.ring{position:relative;width:240px;height:240px;margin:0 auto 24px}
+.ring svg{transform:rotate(-90deg)}
+#bar{transition:stroke-dashoffset .4s linear,stroke .3s}
+.time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.time b{font-size:56px;font-variant-numeric:tabular-nums}
+.time span{font-size:13px;color:#9a6b61;margin-top:4px}
+.ctrl{display:flex;gap:12px;justify-content:center;margin-bottom:20px}
+.ctrl button{border:0;border-radius:12px;padding:12px 22px;font-size:15px;cursor:pointer;font-weight:600}
+#start{background:#e5533d;color:#fff;min-width:120px}
+#reset{background:#f3e7e3;color:#5b3a33}
+.stats{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff6f2;border-radius:12px;padding:12px 16px;font-size:14px}
+.dots{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.dots i{width:14px;height:14px;border-radius:50%;background:#e5533d;display:inline-block}
+.tip{margin-top:12px;font-size:13px;color:#9a6b61;min-height:18px}
+</style>
+</head>
+<body>
+<main class="app">
+  <h1>🍅 番茄钟</h1>
+  <div class="modes" id="modes">
+    <button data-mode="focus" class="on">专注 25 分钟</button>
+    <button data-mode="rest">休息 5 分钟</button>
+  </div>
+  <div class="ring">
+    <svg width="240" height="240" viewBox="0 0 240 240">
+      <circle cx="120" cy="120" r="108" fill="none" stroke="#fde5df" stroke-width="12"/>
+      <circle id="bar" cx="120" cy="120" r="108" fill="none" stroke="#e5533d" stroke-width="12" stroke-linecap="round"/>
+    </svg>
+    <div class="time"><b id="clock">25:00</b><span id="label">准备开始</span></div>
+  </div>
+  <div class="ctrl"><button id="start">开始</button><button id="reset">重置</button></div>
+  <div class="stats"><span>今日完成 <strong id="count">0</strong> 个</span><div class="dots" id="dots"></div></div>
+  <p class="tip" id="tip">专注结束后会自动进入休息。</p>
+</main>
+<script>
+(function () {
+  var MODES = { focus: { sec: 1500, label: '专注中', color: '#e5533d' }, rest: { sec: 300, label: '休息中', color: '#2f9e6b' } };
+  var mem = {};
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return mem[k] || null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { mem[k] = v; } }
+  };
+  var today = new Date().toISOString().slice(0, 10);
+  var saved = {};
+  try { saved = JSON.parse(store.get('pomodoro') || '{}'); } catch (e) { saved = {}; }
+  var count = saved.day === today ? saved.count || 0 : 0;
+  var mode = 'focus', left = MODES.focus.sec, timer = null;
+  var R = 2 * Math.PI * 108, bar = document.getElementById('bar');
+  bar.style.strokeDasharray = R;
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function render() {
+    $('clock').textContent = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+    $('label').textContent = timer ? MODES[mode].label : (left === MODES[mode].sec ? '准备开始' : '已暂停');
+    bar.style.stroke = MODES[mode].color;
+    bar.style.strokeDashoffset = R * (1 - left / MODES[mode].sec);
+    $('start').textContent = timer ? '暂停' : '开始';
+    $('start').style.background = MODES[mode].color;
+    $('count').textContent = count;
+    var dots = '';
+    for (var i = 0; i < Math.min(count, 12); i++) dots += '<i></i>';
+    $('dots').innerHTML = dots + (count > 12 ? ' +' + (count - 12) : '');
+    $('modes').className = 'modes' + (mode === 'rest' ? ' rest' : '');
+    [].forEach.call(document.querySelectorAll('[data-mode]'), function (b) { b.classList.toggle('on', b.dataset.mode === mode); });
+    document.title = pad(Math.floor(left / 60)) + ':' + pad(left % 60) + ' · 番茄钟';
+  }
+  function stop() { clearInterval(timer); timer = null; }
+  function setMode(next) { stop(); mode = next; left = MODES[mode].sec; render(); }
+  function finish() {
+    stop();
+    if (mode === 'focus') {
+      count++;
+      store.set('pomodoro', JSON.stringify({ day: today, count: count }));
+      $('tip').textContent = '完成一个番茄！休息一下吧 ☕';
+      setMode('rest');
+    } else {
+      $('tip').textContent = '休息结束，开始下一个番茄 💪';
+      setMode('focus');
+    }
+  }
+  $('start').addEventListener('click', function () {
+    if (timer) { stop(); render(); return; }
+    timer = setInterval(function () { left--; if (left <= 0) { left = 0; finish(); } else render(); }, 1000);
+    render();
+  });
+  $('reset').addEventListener('click', function () { setMode(mode); $('tip').textContent = '已重置当前计时。'; });
+  [].forEach.call(document.querySelectorAll('[data-mode]'), function (b) {
+    b.addEventListener('click', function () { setMode(b.dataset.mode); });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>贪吃蛇</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#10130f;color:#e8f0e3;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.wrap{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+.board{position:relative}
+canvas{display:block;background:#1b2118;border:2px solid #2d3a27;border-radius:12px;width:min(88vw,400px);height:min(88vw,400px)}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(16,19,15,.78);border-radius:12px;text-align:center}
+.overlay h2{font-size:26px}
+.overlay p{font-size:14px;color:#a9b8a0}
+.hide{display:none}
+button{border:0;border-radius:10px;padding:10px 20px;font-size:15px;font-weight:600;cursor:pointer;background:#7bd34f;color:#10130f}
+.side{width:220px;display:flex;flex-direction:column;gap:14px}
+.card{background:#1b2118;border:1px solid #2d3a27;border-radius:12px;padding:14px}
+.score{display:flex;justify-content:space-between}
+.score b{display:block;font-size:28px;color:#7bd34f}
+.score small{font-size:12px;color:#a9b8a0}
+select{width:100%;margin-top:6px;padding:8px;border-radius:8px;background:#10130f;color:#e8f0e3;border:1px solid #2d3a27}
+.help{font-size:13px;color:#a9b8a0;line-height:1.7}
+.pad{display:grid;grid-template-columns:repeat(3,48px);gap:6px;justify-content:center}
+.pad button{padding:0;height:48px;background:#2d3a27;color:#e8f0e3;font-size:18px}
+.pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="board">
+    <canvas id="c" width="400" height="400"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">🐍 贪吃蛇</h2>
+      <p id="ovText">方向键 / WASD 控制，空格暂停</p>
+      <button id="play">开始游戏</button>
+    </div>
+  </div>
+  <aside class="side">
+    <div class="card score">
+      <div><small>分数</small><b id="score">0</b></div>
+      <div><small>最高分</small><b id="best">0</b></div>
+    </div>
+    <div class="card">
+      <label class="help" for="speed">速度</label>
+      <select id="speed"><option value="160">慢速</option><option value="110" selected>中速</option><option value="70">快速</option></select>
+    </div>
+    <div class="card pad">
+      <button class="u" data-d="up" aria-label="上">▲</button>
+      <button class="l" data-d="left" aria-label="左">◀</button>
+      <button class="d" data-d="down" aria-label="下">▼</button>
+      <button class="r" data-d="right" aria-label="右">▶</button>
+    </div>
+    <p class="help">吃到红色食物加 10 分，撞到墙壁或自己游戏结束。</p>
+  </aside>
+</div>
+<script>
+(function () {
+  var N = 20, S = 20, ctx = document.getElementById('c').getContext('2d');
+  var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  var KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
+  var mem = 0, best = 0;
+  try { best = Number(localStorage.getItem('snake-best')) || 0; } catch (e) { best = mem; }
+  var snake, dir, next, food, score, loop = null, state = 'idle';
+  function $(id) { return document.getElementById(id); }
+  function saveBest() { try { localStorage.setItem('snake-best', String(best)); } catch (e) { mem = best; } }
+  function placeFood() {
+    do { food = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)]; }
+    while (snake.some(function (p) { return p[0] === food[0] && p[1] === food[1]; }));
+  }
+  function reset() { snake = [[9, 10], [8, 10], [7, 10]]; dir = next = 'right'; score = 0; placeFood(); }
+  function draw() {
+    ctx.fillStyle = '#1b2118'; ctx.fillRect(0, 0, 400, 400);
+    ctx.fillStyle = '#222a1e';
+    for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) if ((i + j) % 2) ctx.fillRect(i * S, j * S, S, S);
+    ctx.fillStyle = '#ff5a4e'; ctx.beginPath(); ctx.arc(food[0] * S + 10, food[1] * S + 10, 7, 0, Math.PI * 2); ctx.fill();
+    snake.forEach(function (p, k) { ctx.fillStyle = k ? '#5fb83a' : '#9be86f'; ctx.fillRect(p[0] * S + 1, p[1] * S + 1, S - 2, S - 2); });
+    $('score').textContent = score; $('best').textContent = best;
+  }
+  function overlay(title, text, btn) {
+    $('ovTitle').textContent = title; $('ovText').textContent = text; $('play').textContent = btn;
+    $('overlay').classList.toggle('hide', !title);
+  }
+  function step() {
+    dir = next;
+    var head = [snake[0][0] + DIRS[dir][0], snake[0][1] + DIRS[dir][1]];
+    var hit = head[0] < 0 || head[1] < 0 || head[0] >= N || head[1] >= N ||
+      snake.some(function (p) { return p[0] === head[0] && p[1] === head[1]; });
+    if (hit) { return over(); }
+    snake.unshift(head);
+    if (head[0] === food[0] && head[1] === food[1]) {
+      score += 10;
+      if (score > best) { best = score; saveBest(); }
+      placeFood();
+    } else snake.pop();
+    draw();
+  }
+  function start() { clearInterval(loop); loop = setInterval(step, Number($('speed').value)); state = 'run'; overlay('', '', ''); }
+  function over() { clearInterval(loop); state = 'over'; draw(); overlay('游戏结束', '本局得分 ' + score + '，最高分 ' + best, '再来一局'); }
+  function pause() {
+    if (state === 'run') { clearInterval(loop); state = 'pause'; overlay('已暂停', '按空格或点击按钮继续', '继续'); }
+    else if (state === 'pause') start();
+  }
+  function turn(d) {
+    if (!d || state !== 'run') return;
+    var cur = DIRS[dir], nd = DIRS[d];
+    if (cur[0] + nd[0] === 0 && cur[1] + nd[1] === 0) return;
+    next = d;
+  }
+  $('play').addEventListener('click', function () { if (state !== 'pause') reset(); start(); });
+  $('speed').addEventListener('change', function () { if (state === 'run') start(); this.blur(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === ' ') { e.preventDefault(); pause(); return; }
+    if (KEYS[e.key]) { e.preventDefault(); turn(KEYS[e.key]); }
+  });
+  [].forEach.call(document.querySelectorAll('[data-d]'), function (b) {
+    b.addEventListener('click', function () { turn(b.dataset.d); });
+  });
+  reset(); draw();
+})();
+</script>
+</body>
+</html>

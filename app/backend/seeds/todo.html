@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>待办清单</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f4ef;color:#1f1d1a;min-height:100vh;padding:40px 16px}
+.app{max-width:520px;margin:0 auto;background:#fff;border:1px solid #e4e0d6;border-radius:16px;padding:24px}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px;gap:12px;flex-wrap:wrap}
+h1{font-size:26px}
+.sub{font-size:13px;color:#8a857a;margin-top:4px}
+.tabs{display:flex;gap:6px}
+.tabs button{border:1px solid #e4e0d6;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;color:#5c574d}
+.tabs button.on{background:#ff5a2c;border-color:#ff5a2c;color:#fff}
+form{display:flex;gap:8px;margin-bottom:16px}
+input[type=text]{flex:1;border:1px solid #d9d4c8;border-radius:10px;padding:12px 14px;font-size:15px;outline:none}
+input[type=text]:focus{border-color:#ff5a2c;box-shadow:0 0 0 3px rgba(255,90,44,.15)}
+form button{border:0;background:#1f1d1a;color:#fff;border-radius:10px;padding:0 18px;font-size:15px;cursor:pointer}
+ul{list-style:none}
+li{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #f0ede6}
+li label{flex:1;font-size:15px;cursor:pointer;word-break:break-all}
+li.done label{color:#a8a397;text-decoration:line-through}
+li input{width:18px;height:18px;accent-color:#ff5a2c;cursor:pointer}
+.del{border:0;background:transparent;color:#b5b0a4;font-size:18px;cursor:pointer;width:32px;height:32px;border-radius:8px}
+.del:hover{background:#fdecea;color:#d93025}
+.empty{text-align:center;color:#a8a397;padding:36px 0;font-size:14px}
+footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:13px;color:#8a857a}
+footer button{border:0;background:transparent;color:#8a857a;cursor:pointer;font-size:13px}
+footer button:hover{color:#ff5a2c}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <div><h1>✅ 待办清单</h1><p class="sub" id="today"></p></div>
+    <div class="tabs" id="tabs">
+      <button data-f="all" class="on">全部</button>
+      <button data-f="active">进行中</button>
+      <button data-f="done">已完成</button>
+    </div>
+  </header>
+  <form id="form">
+    <input type="text" id="input" placeholder="添加一个任务，回车确认" maxlength="80" autocomplete="off">
+    <button type="submit">添加</button>
+  </form>
+  <ul id="list"></ul>
+  <p class="empty" id="empty">还没有任务，先添加一个吧 ✍️</p>
+  <footer><span id="left">0 项待完成</span><button id="clear">清除已完成</button></footer>
+</main>
+<script>
+(function () {
+  var KEY = 'todo-items', mem = null;
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY) || 'null') || defaults(); } catch (e) { return mem || defaults(); }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { mem = items; } }
+  function defaults() {
+    return [
+      { id: 1, text: '整理本周的会议记录', done: true },
+      { id: 2, text: '给项目写 README', done: false },
+      { id: 3, text: '晚上跑步 5 公里', done: false }
+    ];
+  }
+  var items = load(), filter = 'all';
+  var list = document.getElementById('list');
+  document.getElementById('today').textContent = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
+  function escapeHtml(s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function render() {
+    var shown = items.filter(function (t) { return filter === 'all' || (filter === 'done' ? t.done : !t.done); });
+    list.innerHTML = shown.map(function (t) {
+      return '<li class="' + (t.done ? 'done' : '') + '" data-id="' + t.id + '"><input type="checkbox" id="t' + t.id + '"' +
+        (t.done ? ' checked' : '') + '><label for="t' + t.id + '">' + escapeHtml(t.text) + '</label>' +
+        '<button class="del" aria-label="删除">×</button></li>';
+    }).join('');
+    var empty = document.getElementById('empty');
+    empty.style.display = shown.length ? 'none' : 'block';
+    empty.textContent = items.length ? '这个筛选下没有任务' : '还没有任务，先添加一个吧 ✍️';
+    var left = items.filter(function (t) { return !t.done; }).length;
+    document.getElementById('left').textContent = left + ' 项待完成';
+    [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.dataset.f === filter); });
+  }
+  document.getElementById('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = document.getElementById('input'), text = input.value.trim();
+    if (!text) { input.focus(); return; }
+    items.unshift({ id: Date.now(), text: text, done: false });
+    input.value = '';
+    save(); render();
+  });
+  list.addEventListener('change', function (e) {
+    var id = Number(e.target.closest('li').dataset.id);
+    items.forEach(function (t) { if (t.id === id) t.done = e.target.checked; });
+    save(); render();
+  });
+  list.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('del')) return;
+    var id = Number(e.target.closest('li').dataset.id);
+    items = items.filter(function (t) { return t.id !== id; });
+    save(); render();
+  });
+  document.getElementById('tabs').addEventListener('click', function (e) {
+    if (e.target.dataset.f) { filter = e.target.dataset.f; render(); }
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    items = items.filter(function (t) { return !t.done; });
+    save(); render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

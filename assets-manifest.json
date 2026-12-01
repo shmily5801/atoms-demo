@@ -1,0 +1,15 @@
+{
+  "chat_id": "3498c3cc80b5412d9903ecf0305e4e8f",
+  "type": "project",
+  "assets": [
+    {
+      "type": "image",
+      "title": "homepage-reference.png",
+      "file_path": "assets/images/homepage-reference.png",
+      "export_path": "assets/images/homepage-reference.png",
+      "source": "workspace",
+      "updated_at": "2026-11-30T11:40:49Z",
+      "size": 973287
+    }
+  ]
+}

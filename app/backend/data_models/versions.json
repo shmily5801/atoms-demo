@@ -1,0 +1,48 @@
+{
+  "title": "versions",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "project_id": {
+      "type": "integer"
+    },
+    "version_no": {
+      "type": "integer"
+    },
+    "html": {
+      "type": "string",
+      "format": "text"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "integer"
+    },
+    "parent_version_id": {
+      "type": "integer"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "read_only": true
+    }
+  },
+  "required": [
+    "id",
+    "project_id",
+    "version_no",
+    "html"
+  ],
+  "create_only": false
+}
